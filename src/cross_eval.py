@@ -148,11 +148,15 @@ def published_scores(train: DS, test: DS, m: str, src: Path, device: str,
     return out
 
 
-ABL_ORDER = ["ours (selected, mean)", "all | mean", "all | stack", "all | vote",
+ABL_ORDER = ["ours (selected, mean)", "all | selected", "all | single", "single",
+             "all | mean", "all | stack", "all | vote",
+             "pooling=mean | single", "pooling=mean | selected",
+             "pooling=last | single", "pooling=last | selected",
              "pooling=mean | mean", "pooling=last | mean",
-             "pooling=mean | stack", "pooling=last | stack",
-             "site=hs | stack", "site=attn_block | stack", "site=ffn | stack",
-             "site=attn_head | stack", "single"]
+             "pooling=mean | stack", "pooling=last | stack"]
+for _s in ("hs", "attn_block", "ffn", "attn_head"):
+    ABL_ORDER += [f"site={_s} | single", f"site={_s} | selected",
+                  f"site={_s} | mean", f"site={_s} | stack", f"site={_s} | vote"]
 
 
 def run_ablation(dss, models, out: Path) -> None:
@@ -229,7 +233,9 @@ def run_ablation(dss, models, out: Path) -> None:
             s_ = "--" if v != v else f"{v:.3f}"
             cells.append(f"\\textbf{{{s_}}}" if v == v and round(v, 3) == best[col] else s_)
         lines.append(f"{c.replace('|', '/')} & " + " & ".join(cells) + " \\\\")
-        if c in ("ours (selected, mean)", "all | vote", "pooling=last | stack", "site=attn_head | stack"):
+        nxt = order[order.index(c) + 1] if order.index(c) + 1 < len(order) else None
+        if nxt and nxt.split(" | ")[0].split("=")[0] != c.split(" | ")[0].split("=")[0] \
+                or (nxt and c.startswith("site=") and nxt.split(" | ")[0] != c.split(" | ")[0]):
             lines.append("\\midrule")
     lines += ["\\bottomrule", "\\end{tabular}"]
     (out / "cross_ablation.tex").write_text("\n".join(lines))

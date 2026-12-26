@@ -352,7 +352,7 @@ class HFTextFeatureAgent:
         out_first = []
         out_last = []
         for b in range(x.shape[0]):
-            idx = torch.nonzero(mask[b], as_tuple=False).flatten()
+            idx = torch.nonzero(mask[b], as_tuple=False).flatten().to(x.device)  # multi-GPU
             if idx.numel() == 0:
                 # Extremely defensive fallback; generate() should normally emit >=1 token.
                 idx = torch.tensor([x.shape[1] - 1], device=x.device)
@@ -436,7 +436,9 @@ class HFTextFeatureAgent:
     ) -> torch.Tensor | None:
         if not capture or any(v is None for v in capture):
             return None
-        return torch.stack([v[pooling] for v in capture if v is not None], dim=1)
+        parts = [v[pooling] for v in capture if v is not None]
+        dev = parts[0].device                                   # multi-GPU: layers on several devices
+        return torch.stack([p.to(dev) for p in parts], dim=1)
 
     def batch_generate_response(self, prompts: list[str]) -> FeatureBatch:
         if self.streaming:

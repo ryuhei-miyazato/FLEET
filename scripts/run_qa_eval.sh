@@ -20,7 +20,7 @@ MODELS="${MODELS:-llama31_8b qwen25_7b mistral_7b}"
 VIEW="${VIEW:-official_norefusal}"
 VARIANT="${VARIANT:-v3_norefusal}"
 GPU="${GPU:-1}"
-PY=".venv/bin/python"
+PY="${PY:-python}"
 
 STEP_VIEWS="${STEP_VIEWS:-1}"
 STEP_FIT="${STEP_FIT:-1}"

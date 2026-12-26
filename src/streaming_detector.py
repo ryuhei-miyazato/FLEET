@@ -754,6 +754,7 @@ class StreamingDetector:
                 raise RuntimeError(
                     f"No activation captured for {exc.args[0]}; was the tap enabled?"
                 ) from exc
+            acts = [a.to(device, non_blocking=True) for a in acts]   # multi-GPU: one device
             if group.get("per_head"):
                 # [B, U, slices, width] -> [B, U*slices, width], one gather per
                 # probe. attn_head already arrives split by head; the other
@@ -1055,6 +1056,12 @@ def stream_generate_with_scores(
             acc_first = torch.zeros(batch_size, n_probe_cols, device=device)
             first_set = torch.zeros(batch_size, dtype=torch.bool, device=device)
             counts = torch.zeros(batch_size, device=device)
+            # Only the reductions some probe actually uses are updated per
+            # token: at batch size 1 a step is short, and every extra small
+            # kernel launch shows up in the overhead.
+            _pools = {getattr(p, "pooling", "mean") for p in bundle.probes}
+            need_mean, need_last, need_first = ("mean" in _pools, "last" in _pools,
+                                                "first" in _pools)
         for step in range(max_new_tokens):
             if not bool(alive.any()):
                 break
@@ -1100,14 +1107,18 @@ def stream_generate_with_scores(
             )
             past = out.past_key_values
             if not keep_trace:
-                counts += keep.float()
+                keepf = keep.float()
+                counts += keepf
                 if detect:
                     sc = detector.score_step().float()              # [B, P], on GPU
-                    k2 = keep[:, None]
-                    acc_sum += torch.where(k2, sc, torch.zeros_like(sc))
-                    acc_last = torch.where(k2, sc, acc_last)
-                    acc_first = torch.where(k2 & ~first_set[:, None], sc, acc_first)
-                    first_set |= keep
+                    if need_mean:                                   # one fused kernel
+                        acc_sum.addcmul_(sc, keepf[:, None])
+                    if need_last:
+                        acc_last = torch.where(keep[:, None], sc, acc_last)
+                    if need_first:
+                        acc_first = torch.where(keep[:, None] & ~first_set[:, None],
+                                                sc, acc_first)
+                        first_set |= keep
             else:
                 step_scores = (detector.score_step().float().cpu().numpy()  # [B, P]
                                if detect else np.zeros((batch_size, n_probe_cols),

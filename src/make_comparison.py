@@ -44,6 +44,9 @@ FAMILY = {
     "MHAD": ("internal", 1.0),
     "SAPLMA": ("internal", 1.0),
     "MIND": ("internal", 1.0),
+    "SEP": ("internal", 1.0),                    # 10 samples per question for training only
+    "Factuality probe": ("internal", 1.0),       # plus one pass over the answer alone
+    "Token probe (Obeso et al.)": ("internal", 1.0),
 }
 UNCERTAINTY = {
     "neg_mean_logprob": "mean log-prob",
@@ -121,7 +124,11 @@ def collect_model(base: Path, tag: str, variants: dict[str, str],
     published = {"SAPLMA": "saplma_test.csv", "MIND": "mind_test.csv",
                  "MHAD (hs)": "mhad_hs_test.csv",
                  "MHAD (attn_block)": "mhad_attn_block_test.csv",
-                 "MHAD (ffn)": "mhad_ffn_test.csv"}
+                 "MHAD (ffn)": "mhad_ffn_test.csv",
+                 # probe baselines from the related work (extra_baselines.py)
+                 "SEP": "sep_test.csv",
+                 "Factuality probe": "factprobe_test.csv",
+                 "Token probe (Obeso et al.)": "tokenprobe_test.csv"}
     # MHAD fits one model per representation and which one wins changes with
     # the model, so the representation has to be picked the way anyone
     # deploying it would: on validation. Reporting all three and reading off

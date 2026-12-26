@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper."
+title: "Detecting Hallucinations on the Fly with Ensembles of Linear Probes"
+authors:
+  - family-names: Miyazato
+    given-names: Ryuhei
+  - family-names: Kitada
+    given-names: Shunsuke
+  - family-names: Hara
+    given-names: Satoshi
+year: 2026
+repository-code: "https://github.com/ryuhei-miyazato/FLEET"
+url: "https://arxiv.org/abs/2612.34542"
+identifiers:
+  - type: other
+    value: "arXiv:2612.34542"
+    description: "arXiv preprint"
+preferred-citation:
+  type: article
+  title: "Detecting Hallucinations on the Fly with Ensembles of Linear Probes"
+  authors:
+    - family-names: Miyazato
+      given-names: Ryuhei
+    - family-names: Kitada
+      given-names: Shunsuke
+    - family-names: Hara
+      given-names: Satoshi
+  year: 2026
+  journal: "arXiv preprint arXiv:2612.34542"
+  url: "https://arxiv.org/abs/2612.34542"

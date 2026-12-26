@@ -1194,15 +1194,42 @@ def cmd_aggregate(args: argparse.Namespace) -> None:
 
     bundle = DetectorBundle.load(args.detector_config) if args.detector_config else None
 
+    # The traces must come from this bundle. A directory left over from an
+    # earlier run -- same output path, different detector -- would otherwise
+    # be scored with probes it was never produced by.
+    trace_names = list(traces[0]["names"])
+    if bundle is not None and trace_names != bundle.score_names:
+        raise SystemExit(
+            f"The traces in {run_dir} were produced by a different detector:\n"
+            f"  traces : {len(trace_names)} probes, e.g. {trace_names[:3]}\n"
+            f"  bundle : {len(bundle.score_names)} probes, e.g. "
+            f"{bundle.score_names[:3]}\n"
+            "Regenerate with this bundle (RUN_STREAM=1), or pass the bundle "
+            "that produced them. To compare detectors without generating, "
+            "use score_offline instead.")
+
+    # Reduce each probe's trace the way it was trained: averaged for "mean",
+    # the final token for "last", the first for "first".
+    if bundle is not None:
+        pools = np.array([getattr(p, "pooling", "mean") for p in bundle.probes
+                          for _ in range(p.out_dim)])
+    else:
+        pools = np.array(["mean"] * len(trace_names))
+
+    def reduce(scores: np.ndarray) -> np.ndarray:
+        if scores.shape[0] == 0:
+            return np.zeros(len(trace_names), dtype=np.float32)
+        out = scores.mean(axis=0)
+        out = np.where(pools == "last", scores[-1], out)
+        out = np.where(pools == "first", scores[0], out)
+        return out.astype(np.float32)
+
     rows = []
     base_means = []
     for t in traces:
         row: dict[str, Any] = {"sample_id": t["sample_id"]}
         scores = np.asarray(t["token_scores"], dtype=np.float32)
-        means = (
-            scores.mean(axis=0) if scores.shape[0]
-            else np.zeros(len(t["names"]), dtype=np.float32)
-        )
+        means = reduce(scores)
         base_means.append(means)
         for name, v in zip(t["names"], means):
             row[f"base_{name}"] = float(v)
@@ -1442,6 +1469,13 @@ def main() -> None:
     a.set_defaults(func=cmd_aggregate)
 
     args = parser.parse_args()
+    if getattr(args, "seed", None) is not None:   # --seed fixes every generator
+        import random
+        import numpy as _np
+        import torch as _torch
+        random.seed(args.seed)
+        _np.random.seed(args.seed)
+        _torch.manual_seed(args.seed)           # incl. torch.pca_lowrank, on every device
     args.func(args)
 
 

@@ -1,13 +1,14 @@
 #!/bin/bash
 
-# PopQA / TriviaQA: generate, extract internal representations
+# PopQA / TriviaQA: generate, extract internal representations, label with the
+# OpenAI API judge, then derive the two label views (dataset metric / judge).
 #
+#   export OPENAI_API_KEY=sk-...
 #   DATASET=popqa MODEL_TAG=qwen25_7b MODEL_ID=Qwen/Qwen2.5-7B-Instruct \
 #     nohup bash scripts/export_qa.sh > logs/popqa_qwen.log 2>&1 &
 #
 # Phases can be switched off: RUN_GENERATION=0, RUN_EVALUATION=0, RUN_VIEWS=0.
-# No vLLM is involved: the judge is the OpenAI API, so the unstable GPUs do
-# not matter here.
+# No vLLM is involved: the judge is the OpenAI API.
 
 set -eu -o pipefail
 mkdir -p logs
@@ -75,7 +76,11 @@ echo "============================================================"
 echo "dataset : ${DATASET}   model: ${MODEL_ID}"
 echo "out     : ${BASE_DIR}"
 echo "sizes   : train ${N_TRAIN} / valid ${N_VALID} / test ${N_TEST} (fractions ${SPLIT_FRACTIONS})"
-echo "judge   : ${JUDGE_MODEL} via the OpenAI API"
+if [[ "${RUN_EVALUATION}" == "1" ]]; then
+    echo "judge   : ${JUDGE_MODEL} via the OpenAI API"
+else
+    echo "labels  : dataset metric only (${OFFICIAL_RULE:-dataset default}), no judge"
+fi
 echo "============================================================"
 
 declare -A NSPLIT=([train]="${N_TRAIN}" [validation]="${N_VALID}" [test]="${N_TEST}")
