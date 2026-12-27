@@ -156,3 +156,7 @@ HalluLens (https://github.com/facebookresearch/HalluLens).
       url={https://arxiv.org/abs/2612.34542},
 }
 ```
+
+## License
+
+This code is released under the [MIT License](LICENSE).
